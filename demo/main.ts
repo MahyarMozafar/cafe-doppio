@@ -113,6 +113,8 @@ let before = performance.now()
 renderer.setAnimationLoop((now: number) => {
   const seconds = Math.min(0.1, (now - before) / 1000)
   before = now
+  // Lenis stops the normal scroll, so it must move the page itself in every frame.
+  lenis.raf(now)
   look.update(seconds)
 
   depth = damp(depth, mode === 'flat' ? 0 : 1, 6, seconds)
