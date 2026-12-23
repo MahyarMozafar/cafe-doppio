@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.DS_Store
+
+# Big source files. Download links are in CREDITS.md.
+originals/
+models/
