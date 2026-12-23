@@ -58,7 +58,8 @@ renderer.shadowMap.enabled = true
 const room = new Room(renderer, small ? 700 : 1600)
 
 const look = new LookControls(canvas)
-const lenis = new Lenis()
+// Without smoothKeyboard, a key pressed right after the wheel does nothing.
+const lenis = new Lenis({ smoothKeyboard: true })
 let mode: Mode = 'depth'
 let depth = 1
 let showDepth = 0
