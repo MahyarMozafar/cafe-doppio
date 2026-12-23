@@ -30,7 +30,9 @@ const smooth = (a, b, v) => {
   const t = clamp((v - a) / (b - a), 0, 1)
   return t * t * (3 - 2 * t)
 }
-const median = (list) => Float32Array.from(list).sort()[list.length >> 1]
+// Furniture stands on the floor, so it is always nearer than the floor behind it.
+// Taking a low value from each row skips the furniture and finds the floor.
+const floorValue = (list) => Float32Array.from(list).sort()[Math.floor(list.length * 0.15)]
 
 async function readWide(file) {
   const flat = await sharp(file, { limitInputPixels: false }).resize(W * 2, H * 2).removeAlpha().raw().toBuffer()
@@ -71,7 +73,7 @@ function fitToFloor(guess) {
   for (let y = 0; y < H; y++) {
     const lat = latitude(y)
     if (lat > -0.35 || lat < -1.0) continue
-    points.push([median(guess.subarray(y * W, (y + 1) * W)), Math.sin(-lat) / CAMERA_HEIGHT])
+    points.push([floorValue(guess.subarray(y * W, (y + 1) * W)), Math.sin(-lat) / CAMERA_HEIGHT])
   }
   const n = points.length
   const mx = points.reduce((s, p) => s + p[0], 0) / n
