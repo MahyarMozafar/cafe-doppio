@@ -130,6 +130,11 @@ body {
   accent-color: var(--amber);
 }
 
+.switch:has(:disabled) {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
 .note {
   bottom: 0;
   padding-top: 5rem;

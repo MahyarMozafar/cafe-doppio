@@ -1,16 +1,18 @@
 import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
-import { MathUtils, Vector3, WebGLRenderer } from 'three'
+import { ACESFilmicToneMapping, MathUtils, NoToneMapping, Vector3, WebGLRenderer } from 'three'
 import { LookControls } from '../src/scene/LookControls'
 import { direction, Panorama } from '../src/scene/Panorama'
 import { Rain } from '../src/scene/Rain'
 import { RainGlass } from '../src/scene/RainGlass'
+import { Room } from './Room'
 
 const { damp, degToRad, lerp, smoothstep } = MathUtils
 
 const explain = {
   flat: 'A normal 360 photo. You can look around, but scrolling cannot take you closer. Everything stays on one flat ball.',
   depth: 'The same photo, but every point sits at its real distance. Scroll, and near things move more than far things.',
+  room: 'A simple room made with code, with no photos. You can really walk through the door. This is a quick version. A finished one would look better, but still not like a photo.',
 }
 type Mode = keyof typeof explain
 
@@ -52,6 +54,9 @@ const rain = new Rain({ drops: small ? 900 : 2200, box: [16, 9, 16], color: '#b9
 street.scene.add(rain)
 const glass = new RainGlass()
 
+renderer.shadowMap.enabled = true
+const room = new Room(renderer, small ? 700 : 1600)
+
 const look = new LookControls(canvas)
 const lenis = new Lenis()
 let mode: Mode = 'depth'
@@ -62,6 +67,8 @@ function setMode(next: Mode) {
   mode = next
   explainText.textContent = explain[next]
   for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.mode === next))
+  // The room has no depth map to show.
+  depthSwitch.disabled = next === 'room'
   look.reset()
 }
 for (const button of buttons) button.addEventListener('click', () => setMode(button.dataset.mode as Mode))
@@ -88,6 +95,7 @@ function aimCafe(progress: number) {
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false)
   glass.resize(canvas.width, canvas.height)
+  room.resize(innerWidth / innerHeight)
   street.resize(innerWidth / innerHeight)
   cafe.resize(innerWidth / innerHeight)
 }
@@ -112,6 +120,14 @@ renderer.setAnimationLoop((now: number) => {
 
   const progress = lenis.progress
   progressBar.style.transform = `scaleX(${progress})`
+
+  if (mode === 'room') {
+    renderer.toneMapping = ACESFilmicToneMapping
+    room.update(progress, now / 1000, look.yaw, look.pitch)
+    renderer.render(room.scene, room.camera)
+    return
+  }
+  renderer.toneMapping = NoToneMapping
 
   for (const view of [street, cafe]) {
     view.depth = depth
