@@ -82,6 +82,33 @@ function fitToFloor(guess) {
   return { a, b, error }
 }
 
+// Removes small bumps, so straight window frames stay straight when we walk
+// closer. Each point becomes the average of its neighbours, but neighbours at
+// a clearly different distance do not count. That keeps the edges sharp.
+// (The real name for this is a bilateral filter.)
+function flatten(map, radius = 5, tolerance = 0.05) {
+  const out = new Float32Array(map.length)
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const here = map[y * W + x]
+      let sum = 0
+      let total = 0
+      for (let dy = -radius; dy <= radius; dy++) {
+        const row = clamp(y + dy, 0, H - 1) * W
+        for (let dx = -radius; dx <= radius; dx++) {
+          const there = map[row + ((x + dx + W) % W)]
+          const difference = (there - here) / (here * tolerance)
+          const weight = Math.exp(-0.5 * difference * difference - (dx * dx + dy * dy) / (radius * radius))
+          sum += there * weight
+          total += weight
+        }
+      }
+      out[y * W + x] = sum / total
+    }
+  }
+  return out
+}
+
 const model = await pipeline('depth-estimation', 'onnx-community/depth-anything-v2-small', { dtype: 'q8' })
 model.processor.image_processor.size = { width: MODEL_HEIGHT, height: MODEL_HEIGHT }
 await mkdir('public/scene', { recursive: true })
@@ -91,7 +118,7 @@ for (const [name, source] of Object.entries(photos)) {
   const guess = resample(predicted_depth)
   const { a, b, error } = fitToFloor(guess)
 
-  const pixels = Buffer.alloc(W * H * 3)
+  let map = new Float32Array(W * H)
   for (let y = 0; y < H; y++) {
     const lat = latitude(y)
     const floor = Math.sin(-lat) / CAMERA_HEIGHT
@@ -103,11 +130,17 @@ for (const [name, source] of Object.entries(photos)) {
       near = near * (1 - useFloor) + floor * useFloor
       // Nothing can be below the floor.
       if (lat < 0) near = Math.max(near, floor)
-      const value = Math.round((clamp(near, 1 / FARTHEST, 1 / NEAREST) * NEAREST) * 65535)
-      pixels[i * 3] = value >> 8
-      pixels[i * 3 + 1] = value & 255
+      map[i] = clamp(near, 1 / FARTHEST, 1 / NEAREST)
     }
   }
+  for (let pass = 0; pass < 4; pass++) map = flatten(map)
+
+  const pixels = Buffer.alloc(W * H * 3)
+  map.forEach((near, i) => {
+    const value = Math.round(near * NEAREST * 65535)
+    pixels[i * 3] = value >> 8
+    pixels[i * 3 + 1] = value & 255
+  })
   const file = `public/scene/${name}-depth.png`
   await sharp(pixels, { raw: { width: W, height: H, channels: 3 } }).png({ compressionLevel: 9 }).toFile(file)
   const at = (u, v) => {
