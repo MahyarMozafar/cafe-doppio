@@ -5,3 +5,6 @@ dist/
 # Big source files. Download links are in CREDITS.md.
 originals/
 models/
+
+# Photos I am still choosing from.
+previews/
