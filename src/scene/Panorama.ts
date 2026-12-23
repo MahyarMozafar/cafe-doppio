@@ -105,8 +105,12 @@ export class Panorama {
         varying vec2 vUv;
         varying float vDistance;
         void main() {
-          vec3 color = pow(texture2D(uPhoto, vUv).rgb, vec3(uContrast)) * uTint * uExposure;
-          vec3 gray = vec3(pow(min(1.0, uWhiteAt / vDistance), 1.4));
+          // At the edge of an object these values can fall a bit outside their range.
+          // pow() of a negative number gives a broken pixel, and blur makes it a big black spot.
+          vec3 photo = max(texture2D(uPhoto, vUv).rgb, 0.0);
+          float distance = max(vDistance, ${NEAREST.toFixed(2)});
+          vec3 color = pow(photo, vec3(uContrast)) * uTint * uExposure;
+          vec3 gray = vec3(pow(min(1.0, uWhiteAt / distance), 1.4));
           gl_FragColor = vec4(mix(color, gray, uShowDepth), 1.0);
           #include <colorspace_fragment>
         }
