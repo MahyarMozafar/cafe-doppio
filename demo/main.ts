@@ -3,6 +3,8 @@ import 'lenis/dist/lenis.css'
 import { MathUtils, Vector3, WebGLRenderer } from 'three'
 import { LookControls } from '../src/scene/LookControls'
 import { direction, Panorama } from '../src/scene/Panorama'
+import { Rain } from '../src/scene/Rain'
+import { RainGlass } from '../src/scene/RainGlass'
 
 const { damp, degToRad, lerp, smoothstep } = MathUtils
 
@@ -46,6 +48,10 @@ const [street, cafe] = await Promise.all([
   }),
 ])
 
+const rain = new Rain({ drops: small ? 900 : 2200, box: [16, 9, 16], color: '#b9c8e6' })
+street.scene.add(rain)
+const glass = new RainGlass()
+
 const look = new LookControls(canvas)
 const lenis = new Lenis()
 let mode: Mode = 'depth'
@@ -81,11 +87,19 @@ function aimCafe(progress: number) {
 
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false)
+  glass.resize(canvas.width, canvas.height)
   street.resize(innerWidth / innerHeight)
   cafe.resize(innerWidth / innerHeight)
 }
 addEventListener('resize', resize)
 resize()
+
+const drawStreet = () => renderer.render(street.scene, street.camera)
+const drawCafe = () => renderer.render(cafe.scene, cafe.camera)
+
+// Draw every part once while the loading text is still visible.
+// Without this, the first look at the glass stops the page for a moment.
+glass.render(renderer, 0, { wet: 1, swap: 0.5, wash: 0.5 }, drawStreet, drawCafe)
 
 let before = performance.now()
 renderer.setAnimationLoop((now: number) => {
@@ -99,11 +113,26 @@ renderer.setAnimationLoop((now: number) => {
   const progress = lenis.progress
   progressBar.style.transform = `scaleX(${progress})`
 
-  const view = progress > 0.55 ? cafe : street
-  view.depth = depth
-  view.showDepth = showDepth
-  if (view === cafe) aimCafe(progress)
-  else aimStreet(progress)
-  renderer.render(view.scene, view.camera)
+  for (const view of [street, cafe]) {
+    view.depth = depth
+    view.showDepth = showDepth
+  }
+  aimStreet(progress)
+  aimCafe(progress)
+  rain.time = now / 1000
+  // It would look odd to have rain on the flat photo or on the depth map.
+  rain.material.uniforms.uOpacity.value = depth * (1 - showDepth)
+
+  glass.render(
+    renderer,
+    now / 1000,
+    {
+      wet: smoothstep(progress, 0.3, 0.46),
+      swap: smoothstep(progress, 0.47, 0.54),
+      wash: MathUtils.clamp((progress - 0.55) / 0.17, 0, 1),
+    },
+    drawStreet,
+    drawCafe,
+  )
 })
 document.body.classList.add('is-ready')
