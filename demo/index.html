@@ -11,6 +11,22 @@
   <body>
     <canvas id="view" aria-label="A 360 degree view. Drag to look around."></canvas>
     <p id="loading" role="status">Loading the photos…</p>
+
+    <header class="bar">
+      <p class="name">Café Doppio <span>depth demo</span></p>
+      <div class="modes" role="group" aria-label="Choose a demo">
+        <button type="button" data-mode="flat" aria-pressed="false">1. Flat 360</button>
+        <button type="button" data-mode="depth" aria-pressed="true">2. With depth</button>
+      </div>
+      <label class="switch"><input type="checkbox" id="show-depth" /> Show depth map</label>
+    </header>
+
+    <footer class="note">
+      <p id="explain"></p>
+      <p class="hint">Scroll to move. Drag to look around.</p>
+      <div class="progress"><i id="progress"></i></div>
+    </footer>
+
     <main id="track"></main>
     <script type="module" src="./main.ts"></script>
   </body>
